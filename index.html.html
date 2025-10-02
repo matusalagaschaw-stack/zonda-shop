@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Zonda Sneaker Shop</title>
+<style>
+body { font-family: Arial,sans-serif; margin:0; background:#fff; }
+header { background:#131921; color:white; display:flex; align-items:center; padding:10px 20px; justify-content:space-between; }
+header .logo { font-size:1.8em; font-weight:bold; cursor:pointer; }
+header .search-bar { flex:1; margin:0 20px; display:flex; }
+header .search-bar input { flex:1; padding:8px; border-radius:5px 0 0 5px; border:none; }
+header .search-bar button { padding:8px; border:none; background:#febd69; border-radius:0 5px 5px 0; cursor:pointer; }
+header nav a { color:white; margin-left:15px; text-decoration:none; font-size:0.9em; cursor:pointer; }
+.products { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:15px; padding:20px; }
+.product { background:white; border:1px solid #ddd; border-radius:5px; overflow:hidden; cursor:pointer; transition:0.3s; }
+.product img { width:100%; height:200px; object-fit:cover; }
+.product h3 { margin:10px; font-size:1em; color:#131921; }
+.product p.price { margin:5px 10px; color:#b12704; font-weight:bold; }
+.product p.rating { margin:0 10px 10px 10px; color:#ffa41c; }
+.modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); justify-content:center; align-items:center; z-index:1000; }
+.modal-content { background:white; border-radius:5px; padding:20px; width:90%; max-width:420px; position:relative; }
+.modal-content img { width:100%; height:260px; object-fit:cover; margin-bottom:10px; border-radius:6px; }
+.modal-content h3 { margin:5px 0; }
+.modal-content p { margin:5px 0; }
+.modal-content select, .modal-content input[type="submit"], .modal-content input[type="text"] { width:100%; padding:10px; margin-top:10px; border-radius:5px; border:1px solid #ccc; box-sizing:border-box; }
+input[type="submit"] { background:#ffa41c; border:none; font-weight:bold; color:#111; }
+input[type="submit"]:hover { background:#f08804; }
+.close { position:absolute; top:10px; right:15px; font-size:25px; cursor:pointer; }
+.filter { padding:10px 20px; background:#f3f3f3; display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.filter select { padding:6px 8px; border-radius:5px; border:1px solid #ccc; }
+.small { font-size:0.9em; color:#555; }
+@media (max-width:600px){ .modal-content{ max-width:95%; } .product img{ height:160px; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Zonda Sneaker Shop</div>
+  <div class="search-bar">
+    <input type="text" id="search" placeholder="Suche nach Schuhen...">
+    <button onclick="doSearch()">Suchen</button>
+  </div>
+  <nav>
+    <a id="loginBtn">Konto &amp; Listen</a>
+    <a>Warenkorb</a>
+  </nav>
+</header>
+
+<div class="filter">
+  <label class="small">Marke:</label>
+  <select id="brandFilter">
+    <option value="all">Alle Marken</option>
+    <option value="Nike">Nike</option>
+    <option value="Jordan">Jordan</option>
+    <option value="Adidas">Adidas</option>
+    <option value="Puma">Puma</option>
+  </select>
+
+  <label class="small">Bewertung:</label>
+  <select id="ratingFilter">
+    <option value="all">Alle Bewertungen</option>
+    <option value="4">4 Sterne &amp; mehr</option>
+    <option value="4.5">4.5 Sterne &amp; mehr</option>
+  </select>
+
+  <div style="flex:1"></div>
+  <div class="small">Demo-Site — Zahlungen sind nur simuliert.</div>
+</div>
+
+<div class="products" id="products"></div>
+
+<!-- Modal Produktinfo -->
+<div id="detailModal" class="modal" aria-hidden="true">
+  <div class="modal-content" role="dialog" aria-modal="true">
+    <span class="close" onclick="closeModal()">&times;</span>
+    <img id="modalImage" src="" alt="Produktbild">
+    <h3 id="modalName"></h3>
+    <p id="modalBrand"></p>
+    <p id="modalPrice"></p>
+    <p id="modalRating"></p>
+
+    <form id="purchaseForm">
+      <label>Größe wählen:</label>
+      <select id="modalSize">
+        <option>38</option><option>39</option><option>40</option><option>41</option>
+        <option>42</option><option>43</option><option>44</option><option>45</option>
+      </select>
+
+      <label>Zahlungsart:</label>
+      <select id="paymentMethod">
+        <option value="mastercard">MasterCard</option>
+        <option value="creditcard">Credit Card</option>
+      </select>
+
+      <label>Kartennummer:</label>
+      <input type="text" id="cardNumber" placeholder="XXXX-XXXX-XXXX-XXXX" required>
+
+      <label>Gültig bis (MM/YY):</label>
+      <input type="text" id="expiry" placeholder="MM/YY" required>
+
+      <label>CVC:</label>
+      <input type="text" id="cvc" placeholder="XXX" required>
+
+      <input type="submit" value="Jetzt kaufen">
+    </form>
+  </div>
+</div>
+
+<!-- Modal Login -->
+<div id="loginModal" class="modal" aria-hidden="true">
+  <div class="modal-content">
+    <span class="close" onclick="closeLogin()">&times;</span>
+    <h3>Login</h3>
+    <input type="text" id="username" placeholder="Benutzername" style="margin-bottom:8px">
+    <input type="password" id="password" placeholder="Passwort">
+    <input type="submit" value="Einloggen" onclick="login()">
+  </div>
+</div>
+
+<script>
+// --- Realistische Schuhe mit Bildern
+const productsData = [
+  {name:"Nike Air Max 90", brand:"Nike", price:149, rating:4.5, img:"https://static.nike.com/a/images/t_default/1e0f8eb6-d2b8-4e30-802e-ec89a316de5c/air-max-90-shoe-PjHjZb.png"},
+  {name:"Nike Air Force 1 '07", brand:"Nike", price:129, rating:4.6, img:"https://static.nike.com/a/images/t_default/95c48e6c-e8c0-48bc-bb6f-b8f5e5d0c712/air-force-1-07-shoe-9nJH8k.png"},
+  {name:"Nike Dunk Low", brand:"Nike", price:139, rating:4.7, img:"https://static.nike.com/a/images/t_default/ee3cd3f1-c611-4f23-a1c8-06c82357f24f/dunk-low-shoe-KmXh7d.png"},
+
+  {name:"Air Jordan 1 Retro High", brand:"Jordan", price:199, rating:4.8, img:"https://static.nike.com/a/images/t_default/0f4d2c62-1c7e-41cd-b4e8-1b70e1e2f9d2/air-jordan-1-mid-shoe-VwrK1b.png"},
+  {name:"Jordan Delta", brand:"Jordan", price:189, rating:4.5, img:"https://static.nike.com/a/images/t_default/b0e9d4e2-c3aa-4d0f-8d6a-d95a1aa2d216/jordan-delta-shoe-B1R0Xp.png"},
+
+  {name:"Adidas Ultraboost 22", brand:"Adidas", price:180, rating:4.7, img:"https://assets.adidas.com/images/w_600,f_auto,q_auto/ultraboost-22-shoes-MB3897.png"},
+  {name:"Adidas Superstar", brand:"Adidas", price:110, rating:4.5, img:"https://assets.adidas.com/images/w_600,f_auto,q_auto/superstar-shoes-FX5501.png"},
+
+  {name:"Puma RS-X", brand:"Puma", price:120, rating:4.3, img:"https://images.puma.com/image/upload/f_auto,q_auto,b_rgb:fafafa/global/371149/01/sv01/fnd/PNA/fmt/png/PUMA-RS-X-Toy-Shock.png"},
+  {name:"Puma Suede Classic", brand:"Puma", price:99, rating:4.4, img:"https://images.puma.com/image/upload/f_auto,q_auto,b_rgb:fafafa/global/352634/04/sv01/fnd/PNA/fmt/png/Puma-Suede-Classic.png"}
+];
+
+// --- Render Produkte
+const productsContainer = document.getElementById('products');
+function renderProducts(list){
+  productsContainer.innerHTML = "";
+  list.forEach(p=>{
+    const div=document.createElement('div');
+    div.className='product';
+    div.innerHTML=`
+      <img src="${p.img}" alt="${p.name}">
+      <h3>${p.name}</h3>
+      <p class="price">${p.price} €</p>
+      <p class="rating">${p.rating} ★</p>
+    `;
+    div.addEventListener('click',()=> openModal(p));
+    productsContainer.appendChild(div);
+  });
+}
+renderProducts(productsData);
+
+// --- Modal Funktionen
+const detailModal=document.getElementById('detailModal');
+const modalImage=document.getElementById('modalImage');
+const modalName=document.getElementById('modalName');
+const modalBrand=document.getElementById('modalBrand');
+const modalPrice=document.getElementById('modalPrice');
+const modalRating=document.getElementById('modalRating');
+
+function openModal(product){
+  modalImage.src=product.img;
+  modalName.innerText=product.name;
+  modalBrand.innerText="Marke: "+product.brand;
+  modalPrice.innerText="Preis: "+product.price+" €";
+  modalRating.innerText="Bewertung: "+product.rating+" ★";
+  detailModal.style.display='flex';
+  detailModal.setAttribute('aria-hidden','false');
+}
+function closeModal(){
+  detailModal.style.display='none';
+  detailModal.setAttribute('aria-hidden','true');
+}
+
+// --- Filter & Suche
+document.getElementById('brandFilter').addEventListener('change',function(){
+  const brand=this.value;
+  const filtered=productsData.filter(p => brand==='all' || p.brand===brand);
+  renderProducts(filtered);
+});
+document.getElementById('ratingFilter').addEventListener('change',function(){
+  const min=parseFloat(this.value);
+  const filtered=productsData.filter(p => isNaN(min) || parseFloat(p.rating)>=min);
+  renderProducts(filtered);
+});
+function doSearch(){
+  const term=document.getElementById('search').value.toLowerCase();
+  const filtered=productsData.filter(p=>p.name.toLowerCase().includes(term));
+  renderProducts(filtered);
+}
+document.getElementById('search').addEventListener('input',doSearch);
+
+// --- Kaufen
+document.getElementById('purchaseForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  const size=document.getElementById('modalSize').value;
+  const payment=document.getElementById('paymentMethod').value;
+  const card=document.getElementById('cardNumber').value.trim();
+  const expiry=document.getElementById('expiry').value.trim();
+  const cvc=document.getElementById('cvc').value.trim();
+  if(!card||!expiry||!cvc){ alert('Bitte alle Zahlungsinformationen ausfüllen!'); return; }
+  alert(`Demo-Kauf: ${modalName.innerText}\nGröße: ${size}\nZahlungsart: ${payment}\nKarte: ${card}`);
+  closeModal();
+});
+
+// --- Login Modal
+const loginModal=document.getElementById('loginModal');
+document.getElementById('loginBtn').addEventListener('click',()=>{ loginModal.style.display='flex'; loginModal.setAttribute('aria-hidden','false'); });
+function closeLogin(){ loginModal.style.display='none'; loginModal.setAttribute('aria-hidden','true'); }
+function login(){
+  const user=document.getElementById('username').value;
+  const pass=document.getElementById('password').value;
+  if(user&&pass){ alert(`Eingeloggt als ${user}`); closeLogin(); } else { alert('Bitte Nutzerdaten eingeben'); }
+}
+
+// --- Klick ausserhalb schließt Modals
+window.addEventListener('click',function(e){
+  if(e.target===detailModal) closeModal();
+  if(e.target===loginModal) closeLogin();
+});
+</script>
+
+</body>
+</html>
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
